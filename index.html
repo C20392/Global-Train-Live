@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>全球列車即時通</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts: Noto Sans TC 與 Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Inter"', '"Noto Sans TC"', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0f6fc',
+                            100: '#e0effe',
+                            200: '#bae0fd',
+                            500: '#0284c7',
+                            600: '#0369a1',
+                            700: '#1d4ed8',
+                            800: '#1e40af',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 隱藏橫向捲動條但保留滑動能力，讓常用車站與路線橫向列表更清爽 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.85); }
+        }
+        .animate-pulse-dot {
+            animation: pulse-dot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+    </style>
+</head>
+<body class="bg-[#f0f6fc] text-slate-800 min-h-screen flex flex-col antialiased">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-gradient-to-r from-[#1d4ed8] to-[#0284c7] text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-3xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <!-- 純幾何線條圖示（非官方 Logo） -->
+                <div class="w-9 h-9 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center border border-white/25 shrink-0">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <rect x="4" y="3" width="16" height="14" rx="4" />
+                        <path d="M4 11h16M8 17l-2 4m10-4l2 4M8.5 14h.01M15.5 14h.01" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">全球列車即時通</h1>
+                    <p class="text-[11px] text-sky-100 leading-tight">零設定 · 零廣告 · 即時開放數據與時段班距參考</p>
+                </div>
+            </div>
+
+            <!-- 切換城市選單 -->
+            <div class="flex items-center gap-2">
+                <label for="citySelect" class="sr-only">切換城市</label>
+                <select id="citySelect" class="bg-white/15 hover:bg-white/25 text-white text-sm font-medium rounded-xl px-3 py-2 border border-white/30 focus:outline-none focus:ring-2 focus:ring-white/60 transition cursor-pointer">
+                    <!-- 由 JS 動態填入 CITIES -->
+                </select>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="flex-1 w-full max-w-3xl mx-auto px-4 py-5 space-y-4">
+
+        <!-- 常用車站收藏列 -->
+        <section id="favoritesSection" class="bg-white rounded-2xl shadow-sm border border-sky-100 p-3.5 hidden">
+            <div class="flex items-center justify-between mb-2">
+                <h2 class="text-xs font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-amber-500" fill="currentColor" viewBox="0 0 20 20">
+                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+                    </svg>
+                    常用車站收藏
+                </h2>
+                <span class="text-[11px] text-slate-400">點選快速切換</span>
+            </div>
+            <div id="favoritesList" class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                <!-- 由 JS 動態產生收藏標籤 -->
+            </div>
+        </section>
+
+        <!-- 選擇路線與車站卡片 -->
+        <section class="bg-white rounded-2xl shadow-sm border border-sky-100 p-4 sm:p-5 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <!-- 選擇路線 -->
+                <div>
+                    <label for="lineSelect" class="block text-xs font-semibold text-slate-500 mb-1.5">選擇路線</label>
+                    <div class="relative">
+                        <span id="lineColorDot" class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-slate-300 pointer-events-none border border-black/10"></span>
+                        <select id="lineSelect" class="w-full appearance-none bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl pl-9 pr-9 py-3 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 transition cursor-pointer">
+                        </select>
+                        <svg class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- 選擇車站 -->
+                <div>
+                    <label for="stationSelect" class="block text-xs font-semibold text-slate-500 mb-1.5">選擇車站</label>
+                    <div class="relative">
+                        <select id="stationSelect" class="w-full appearance-none bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl pl-3.5 pr-9 py-3 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 transition cursor-pointer">
+                        </select>
+                        <svg class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 簡化色塊與文字路線指示條（非官方路線圖原圖） -->
+            <div id="lineStripBar" class="pt-1 flex items-center gap-2 overflow-x-auto no-scrollbar text-[11px] text-slate-500">
+                <!-- 由 JS 動態產生純色塊與站名序列 -->
+            </div>
+
+            <!-- 操作列：收藏、手動更新、30秒自動刷新 -->
+            <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2">
+                    <button id="favToggleBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition active:scale-95">
+                        <svg id="favIcon" class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
+                        </svg>
+                        <span id="favBtnText">收藏車站</span>
+                    </button>
+
+                    <button id="refreshBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#0284c7] hover:bg-[#0369a1] text-white shadow-sm transition active:scale-95">
+                        <svg id="refreshIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                        </svg>
+                        <span>立即更新</span>
+                    </button>
+                </div>
+
+                <!-- 30 秒自動刷新開關與倒數 -->
+                <div class="flex items-center gap-2.5 text-xs text-slate-600">
+                    <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                        <input id="autoRefreshToggle" type="checkbox" checked class="sr-only peer">
+                        <div class="w-9 h-5 bg-slate-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-sky-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#0284c7] relative"></div>
+                        <span class="font-medium">30秒自動刷新</span>
+                    </label>
+                    <span id="countdownBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 font-mono text-[11px] font-semibold">
+                        <span class="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse-dot"></span>
+                        <span id="countdownSec">30</span>s
+                    </span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 路線狀態與最後更新時間列 -->
+        <div id="statusBar" class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-500">
+            <div class="flex items-center gap-2">
+                <span id="lineBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-white font-semibold text-[11px] shadow-sm bg-slate-500">
+                    <span id="lineBadgeText">港鐵</span>
+                </span>
+                <span id="currentStationTitle" class="font-bold text-slate-700 text-sm">載入中...</span>
+            </div>
+            <div id="lastUpdated" class="text-[11px] text-slate-500">最後更新：--:--:--</div>
+        </div>
+
+        <!-- 延遲或系統提示橫幅 -->
+        <div id="alertBanner" class="hidden rounded-2xl p-3.5 text-sm flex items-start gap-2.5 border"></div>
+
+        <!-- 到站資訊主顯示區 -->
+        <section id="scheduleContainer" class="space-y-4">
+            <div class="bg-white rounded-2xl border border-sky-100 p-6 text-center text-slate-400 text-sm">
+                正在取得列車資訊...
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 頁尾：資料來源與免責聲明 -->
+    <footer class="mt-auto border-t border-sky-100 bg-white/80 backdrop-blur py-5 px-4">
+        <div class="max-w-3xl mx-auto text-center space-y-1.5 text-xs text-slate-500 leading-relaxed">
+            <p class="font-medium text-slate-600" id="dataSourceText">資料來源：香港特別行政區政府／港鐵公司開放數據</p>
+            <p id="allSourcesSummary" class="text-[11px] text-slate-500">
+                收錄系統：香港港鐵（政府開放數據即時 API）、台北捷運／桃園機場捷運／新北捷運（路線與時段班距參考）
+            </p>
+            <p>免責聲明：僅供參考，非官方網站。本網站不使用任何官方標誌或官方路線圖原圖，實際列車到站時間與月台資訊請以各營運機構現場廣播及官方公佈為準。</p>
+            <p class="text-[11px] text-slate-400 pt-1">零設定 · 單一 HTML 檔案 · 適合部署於 GitHub Pages</p>
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * ============================================================================
+         * 模組化城市設定 (CITIES)
+         * ============================================================================
+         */
+        const CITIES = {
+            hk_mtr: {
+                id: 'hk_mtr',
+                name: '香港港鐵',
+                shortName: '香港港鐵',
+                supported: true,
+                sourceText: '資料來源：香港特別行政區政府／港鐵公司開放數據 (data.gov.hk)',
+                defaultLine: 'ISL',
+                defaultStation: 'ADM',
+                lines: {
+                    KTL: {
+                        name: '觀塘綫',
+                        color: '#00a040',
+                        upLabel: '往 調景嶺 方向',
+                        downLabel: '往 黃埔 方向',
+                        termini: { up: ['調景嶺'], down: ['黃埔'] },
+                        stations: {
+                            WHA: '黃埔', HOM: '何文田', YMT: '油麻地', MOK: '旺角', PRE: '太子',
+                            SKM: '石硤尾', KOT: '九龍塘', LOF: '樂富', WTS: '黃大仙', DIH: '鑽石山',
+                            CHH: '彩虹', KOB: '九龍灣', NTK: '牛頭角', KWT: '觀塘', LAT: '藍田',
+                            YAT: '油塘', TIK: '調景嶺'
+                        }
+                    },
+                    TWL: {
+                        name: '荃灣綫',
+                        color: '#e60012',
+                        upLabel: '往 荃灣 方向',
+                        downLabel: '往 中環 方向',
+                        termini: { up: ['荃灣'], down: ['中環'] },
+                        stations: {
+                            CEN: '中環', ADM: '金鐘', TST: '尖沙咀', JOR: '佐敦', YMT: '油麻地',
+                            MOK: '旺角', PRE: '太子', SSP: '深水埗', CSW: '長沙灣', LCK: '荔枝角',
+                            MEF: '美孚', LAK: '荔景', KWF: '葵芳', KWH: '葵興', TWH: '大窩口', TSW: '荃灣'
+                        }
+                    },
+                    ISL: {
+                        name: '港島綫',
+                        color: '#0075c9',
+                        upLabel: '往 柴灣 方向',
+                        downLabel: '往 堅尼地城 方向',
+                        termini: { up: ['柴灣'], down: ['堅尼地城'] },
+                        stations: {
+                            KET: '堅尼地城', HKU: '香港大學', SYP: '西營盤', SHW: '上環', CEN: '中環',
+                            ADM: '金鐘', WAC: '灣仔', CAB: '銅鑼灣', TIH: '天后', FOH: '炮台山',
+                            NOP: '北角', QUB: '鰂魚涌', TAK: '太古', SWH: '西灣河', SKW: '筲箕灣',
+                            HFC: '杏花邨', CHW: '柴灣'
+                        }
+                    },
+                    TKL: {
+                        name: '將軍澳綫',
+                        color: '#7d499d',
+                        upLabel: '往 寶琳 / 康城 方向',
+                        downLabel: '往 北角 方向',
+                        termini: { up: ['寶琳', '康城'], down: ['北角'] },
+                        stations: {
+                            NOP: '北角', QUB: '鰂魚涌', YAT: '油塘', TIK: '調景嶺', TKO: '將軍澳',
+                            LHP: '康城', HAH: '坑口', POA: '寶琳'
+                        }
+                    },
+                    EAL: {
+                        name: '東鐵綫',
+                        color: '#53b7e8',
+                        upLabel: '往 羅湖 / 落馬洲 方向',
+                        downLabel: '往 金鐘 方向',
+                        termini: { up: ['羅湖', '落馬洲'], down: ['金鐘'] },
+                        stations: {
+                            ADM: '金鐘', EXC: '會展', HUH: '紅磡', MKK: '旺角東', KOT: '九龍塘',
+                            TAW: '大圍', SHT: '沙田', FOT: '火炭', RAC: '馬場', UNI: '大學',
+                            TAP: '大埔墟', TWO: '太和', FAN: '粉嶺', SHS: '上水', LOW: '羅湖', LMC: '落馬洲'
+                        }
+                    },
+                    TML: {
+                        name: '屯馬綫',
+                        color: '#9a3b26',
+                        upLabel: '往 屯門 方向',
+                        downLabel: '往 烏溪沙 方向',
+                        termini: { up: ['屯門'], down: ['烏溪沙'] },
+                        stations: {
+                            WKS: '烏溪沙', MOS: '馬鞍山', HEO: '恆安', TSH: '大水坑', SHM: '石門',
+                            CIO: '第一城', STW: '沙田圍', CKT: '車公廟', TAW: '大圍', HIK: '顯徑',
+                            DIH: '鑽石山', KAT: '啟德', SUW: '宋皇臺', TKW: '土瓜灣', HOM: '何文田',
+                            HUH: '紅磡', ETS: '尖東', AUS: '柯士甸', NAC: '南昌', MEF: '美孚',
+                            TWW: '荃灣西', KSR: '錦上路', YUL: '元朗', LOP: '朗屏', TIS: '天水圍',
+                            SIH: '兆康', TUM: '屯門'
+                        }
+                    },
+                    TCL: {
+                        name: '東涌綫',
+                        color: '#f38b00',
+                        upLabel: '往 東涌 方向',
+                        downLabel: '往 香港 方向',
+                        termini: { up: ['東涌'], down: ['香港'] },
+                        stations: {
+                            HOK: '香港', KOW: '九龍', OLY: '奧運', NAC: '南昌', LAK: '荔景',
+                            TSY: '青衣', SUN: '欣澳', TUC: '東涌'
+                        }
+                    },
+                    SIL: {
+                        name: '南港島綫',
+                        color: '#cbd300',
+                        upLabel: '往 海怡半島 方向',
+                        downLabel: '往 金鐘 方向',
+                        termini: { up: ['海怡半島'], down: ['金鐘'] },
+                        stations: {
+                            ADM: '金鐘', OCP: '海洋公園', WCH: '黃竹坑', LET: '利東', SOH: '海怡半島'
+                        }
+                    },
+                    DLR: {
+                        name: '迪士尼綫',
+                        color: '#f173ac',
+                        isShuttle: true,
+                        singleDirectionTitle: '欣澳 ⇄ 迪士尼 穿梭列車',
+                        platformNote: '穿梭月台（不設固定上下行或月台編號，依現場指示）',
+                        upLabel: '往 迪士尼 方向',
+                        downLabel: '往 欣澳 方向',
+                        termini: { up: ['迪士尼'], down: ['欣澳'] },
+                        stations: {
+                            SUN: '欣澳', DIS: '迪士尼'
+                        }
+                    }
+                },
+                /**
+                 * 呼叫香港政府免費開放數據 API 取得即時班次
+                 */
+                async fetchSchedule(line, sta) {
+                    const apiLine = line === 'DLR' ? 'DRL' : line;
+                    const url = `https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line=${encodeURIComponent(apiLine)}&sta=${encodeURIComponent(sta)}`;
+                    const res = await fetch(url, { cache: 'no-store' });
+                    if (!res.ok) {
+                        throw new Error(`HTTP 錯誤狀態：${res.status}`);
+                    }
+                    const json = await res.json();
+                    if (json.status === 0) {
+                        return {
+                            isDelay: false,
+                            errorMsg: json.message || '目前為非服務時間或系統暫時未能提供此車站資料。',
+                            up: [],
+                            down: []
+                        };
+                    }
+
+                    const key = `${apiLine}-${sta}`;
+                    const stationData = json.data && json.data[key];
+                    if (!stationData) {
+                        return {
+                            isDelay: false,
+                            errorMsg: '目前沒有此車站的即時班次數據（可能為非服務時間）。',
+                            up: [],
+                            down: []
+                        };
+                    }
+
+                    const lineCfg = this.lines[line] || {};
+                    const mapTrain = (t) => {
+                        let destName = lineCfg.stations?.[t.dest] || t.dest;
+                        if (destName === t.dest) {
+                            for (const l of Object.values(this.lines)) {
+                                if (l.stations[t.dest]) {
+                                    destName = l.stations[t.dest];
+                                    break;
+                                }
+                            }
+                        }
+
+                        let mins = parseInt(t.ttnt, 10);
+                        if (isNaN(mins) && t.time && json.curr_time) {
+                            const currMs = new Date(json.curr_time.replace(' ', 'T')).getTime();
+                            const arrMs = new Date(t.time.replace(' ', 'T')).getTime();
+                            mins = Math.max(0, Math.round((arrMs - currMs) / 60000));
+                        }
+
+                        let hhmm = '--:--';
+                        if (t.time && t.time.length >= 16) {
+                            hhmm = t.time.substring(11, 16);
+                        }
+
+                        const rawPlat = (t.plat || '').trim();
+                        const platDisplay = rawPlat
+                            ? `${rawPlat} 號月台`
+                            : (lineCfg.platformNote || '月台依現場指示');
+
+                        return {
+                            destCode: t.dest,
+                            destName,
+                            plat: platDisplay,
+                            mins: isNaN(mins) ? null : mins,
+                            hhmm,
+                            route: t.route || '',
+                            timeType: t.timetype || ''
+                        };
+                    };
+
+                    return {
+                        isDelay: json.isdelay === 'Y',
+                        isShuttle: Boolean(lineCfg.isShuttle),
+                        shuttleTitle: lineCfg.singleDirectionTitle || '',
+                        currTime: json.curr_time || '',
+                        up: Array.isArray(stationData.UP) ? stationData.UP.map(mapTrain) : [],
+                        down: Array.isArray(stationData.DOWN) ? stationData.DOWN.map(mapTrain) : [],
+                        errorMsg: null
+                    };
+                }
+            },
+
+            tw_tp_metro: {
+                id: 'tw_tp_metro',
+                name: '台北捷運',
+                shortName: '台北捷運',
+                supported: true,
+                sourceText: '資料來源：台北捷運路線與時段班距參考（預估／時刻班距參考，非即時 API，僅供參考，非官方網站）',
+                noticeText: '台北捷運於靜態瀏覽器模式下，依尖峰、離峰及深夜時段班距估算到站時間與參考時刻，屬預估／時刻班距參考（非官方即時動態），實際到站與月台請以現場顯示為準。',
+                defaultLine: 'BL',
+                defaultStation: 'BL12',
+                lines: {
+                    BR: {
+                        name: '文湖線',
+                        color: '#c48c31',
+                        upLabel: '往 南港展覽館 方向',
+                        downLabel: '往 動物園 方向',
+                        termini: { up: ['南港展覽館'], down: ['動物園'] },
+                        stations: {
+                            BR24: '南港展覽館', BR23: '南港軟體園區', BR22: '東湖', BR21: '葫洲',
+                            BR20: '大湖公園', BR19: '內湖', BR18: '文德', BR17: '港墘',
+                            BR16: '西湖', BR15: '劍南路', BR14: '大直', BR12: '松山機場',
+                            BR11: '中山國中', BR10: '忠孝復興', BR09: '大安', BR08: '科技大樓',
+                            BR07: '六張犁', BR06: '麟光', BR05: '辛亥', BR04: '萬芳醫院',
+                            BR03: '萬芳社區', BR02: '木柵', BR01: '動物園'
+                        }
+                    },
+                    R: {
+                        name: '淡水信義線（含新北投支線）',
+                        color: '#e3002c',
+                        upLabel: '往 淡水 方向',
+                        downLabel: '往 象山 方向',
+                        termini: { up: ['淡水'], down: ['象山'] },
+                        branchStations: {
+                            R22A: {
+                                name: '新北投支線（北投 ⇄ 新北投）',
+                                shuttleLabel: '新北投支線穿梭運行',
+                                platformNote: '支線月台（依北投／新北投月台指示，無固定編號）',
+                                destinations: [
+                                    { code: 'R22', name: '北投', dirTag: '往 北投 總站' },
+                                    { code: 'R22A', name: '新北投', dirTag: '往 新北投 總站' }
+                                ]
+                            }
+                        },
+                        stations: {
+                            R28: '淡水', R27: '紅樹林', R26: '竹圍', R25: '關渡',
+                            R24: '忠義', R23: '復興崗', R22: '北投', R22A: '新北投',
+                            R21: '奇岩', R20: '唭哩岸', R19: '石牌', R18: '明德',
+                            R17: '芝山', R16: '士林', R15: '劍潭', R14: '圓山',
+                            R13: '民權西路', R12: '雙連', R11: '中山', R10: '台北車站',
+                            R09: '台大醫院', R08: '中正紀念堂', R07: '東門', R06: '大安森林公園',
+                            R05: '大安', R04: '信義安和', R03: '台北101/世貿', R02: '象山'
+                        }
+                    },
+                    G: {
+                        name: '松山新店線（含小碧潭支線）',
+                        color: '#008659',
+                        upLabel: '往 松山 方向',
+                        downLabel: '往 新店 方向',
+                        termini: { up: ['松山'], down: ['新店'] },
+                        branchStations: {
+                            G03A: {
+                                name: '小碧潭支線（七張 ⇄ 小碧潭）',
+                                shuttleLabel: '小碧潭支線穿梭運行',
+                                platformNote: '支線月台（依七張／小碧潭月台指示，無固定編號）',
+                                destinations: [
+                                    { code: 'G03', name: '七張', dirTag: '往 七張 總站' },
+                                    { code: 'G03A', name: '小碧潭', dirTag: '往 小碧潭 總站' }
+                                ]
+                            }
+                        },
+                        stations: {
+                            G19: '松山', G18: '南京三民', G17: '台北小巨蛋', G16: '南京復興',
+                            G15: '松江南京', G14: '中山', G13: '北門', G12: '西門',
+                            G11: '小南門', G10: '中正紀念堂', G09: '古亭', G08: '台電大樓',
+                            G07: '公館', G06: '萬隆', G05: '景美', G04: '大坪林',
+                            G03: '七張', G03A: '小碧潭', G02: '新店區公所', G01: '新店'
+                        }
+                    },
+                    O: {
+                        name: '中和新蘆線（含蘆洲線）',
+                        color: '#f8b61c',
+                        upLabel: '往 迴龍 / 蘆洲 方向',
+                        downLabel: '往 南勢角 方向',
+                        termini: { up: ['迴龍', '蘆洲'], down: ['南勢角'] },
+                        stations: {
+                            O54: '蘆洲', O53: '三民高中', O52: '徐匯中學', O51: '三和國中',
+                            O50: '三重國小', O21: '迴龍', O20: '丹鳳', O19: '輔大',
+                            O18: '新莊', O17: '頭前庄', O16: '先嗇宮', O15: '三重',
+                            O14: '菜寮', O13: '台北橋', O12: '大橋頭', O11: '民權西路',
+                            O10: '中山國小', O09: '行天宮', O08: '松江南京', O07: '忠孝新生',
+                            O06: '東門', O05: '古亭', O04: '頂溪', O03: '永安市場',
+                            O02: '景安', O01: '南勢角'
+                        }
+                    },
+                    BL: {
+                        name: '板南線',
+                        color: '#0070bd',
+                        upLabel: '往 南港展覽館 方向',
+                        downLabel: '往 頂埔 / 亞東醫院 方向',
+                        termini: { up: ['南港展覽館'], down: ['頂埔', '亞東醫院'] },
+                        stations: {
+                            BL23: '南港展覽館', BL22: '南港', BL21: '昆陽', BL20: '後山埤',
+                            BL19: '永春', BL18: '市政府', BL17: '國父紀念館', BL16: '忠孝敦化',
+                            BL15: '忠孝復興', BL14: '忠孝新生', BL13: '善導寺', BL12: '台北車站',
+                            BL11: '西門', BL10: '龍山寺', BL09: '江子翠', BL08: '新埔',
+                            BL07: '板橋', BL06: '府中', BL05: '亞東醫院', BL04: '海山',
+                            BL03: '土城', BL02: '永寧', BL01: '頂埔'
+                        }
+                    }
+                },
+                /**
+                 * 依目前本地時間與所選路線/車站計算預估班次（預估／時刻班距參考）
+                 * 只使用實際總站作為終點站，絕不將中途站（如西門）標示為終點站
+                 */
+                async fetchSchedule(lineCode, staCode) {
+                    const line = this.lines[lineCode];
+                    if (!line || !line.stations[staCode]) {
+                        return {
+                            isDelay: false,
+                            errorMsg: '找不到所選台北捷運路線或車站資料。',
+                            up: [],
+                            down: []
+                        };
+                    }
+
+                    const now = new Date();
+                    const hour = now.getHours();
+                    const minute = now.getMinutes();
+                    const totalMinutes = hour * 60 + minute;
+
+                    if (hour < 6) {
+                        return {
+                            isDelay: false,
+                            isEstimated: true,
+                            errorMsg: '目前為台北捷運非營運／深夜收班時段（約 06:00 開始營運）。',
+                            up: [],
+                            down: []
+                        };
+                    }
+
+                    const branchCfg = line.branchStations?.[staCode];
+                    let headway = branchCfg ? 10 : 6;
+                    let periodLabel = '離峰班距估算';
+                    const isPeakMorning = totalMinutes >= 7 * 60 + 30 && totalMinutes <= 9 * 60 + 30;
+                    const isPeakEvening = totalMinutes >= 17 * 60 && totalMinutes <= 19 * 60 + 30;
+                    const isLateNight = hour >= 23;
+
+                    if (isPeakMorning || isPeakEvening) {
+                        headway = branchCfg ? 7 : 4;
+                        periodLabel = '尖峰班距估算';
+                    } else if (isLateNight) {
+                        headway = branchCfg ? 15 : 12;
+                        periodLabel = '深夜班距估算';
+                    } else {
+                        headway = branchCfg ? 10 : 6;
+                        periodLabel = '離峰班距估算';
+                    }
+
+                    if (branchCfg) {
+                        const firstWait = (minute % headway) + 1;
+                        const trains = [0, 1, 2].map((i) => {
+                            const mins = firstWait + i * headway;
+                            const destInfo = branchCfg.destinations[i % branchCfg.destinations.length];
+                            const arrDate = new Date(now.getTime() + mins * 60000);
+                            const hhmm = `${String(arrDate.getHours()).padStart(2, '0')}:${String(arrDate.getMinutes()).padStart(2, '0')}`;
+                            return {
+                                destCode: destInfo.code,
+                                destName: destInfo.name,
+                                plat: branchCfg.platformNote,
+                                mins,
+                                hhmm,
+                                route: `${periodLabel} · ${destInfo.dirTag}`,
+                                timeType: 'EST'
+                            };
+                        });
+
+                        return {
+                            isDelay: false,
+                            isEstimated: true,
+                            isBranchShuttle: true,
+                            branchLabel: branchCfg.shuttleLabel,
+                            periodLabel,
+                            up: trains,
+                            down: [],
+                            errorMsg: null
+                        };
+                    }
+
+                    const staName = line.stations[staCode];
+                    const upTermini = (line.termini?.up || []).filter(t => t !== staName);
+                    const downTermini = (line.termini?.down || []).filter(t => t !== staName);
+
+                    const buildDirectionTrains = (terminiList, dirOffset) => {
+                        if (!terminiList.length) return [];
+                        const firstWait = ((minute + dirOffset * 2) % headway) + 1;
+                        return [0, 1, 2].map((i) => {
+                            const mins = firstWait + i * headway;
+                            const destName = terminiList[i % terminiList.length];
+                            const arrDate = new Date(now.getTime() + mins * 60000);
+                            const hhmm = `${String(arrDate.getHours()).padStart(2, '0')}:${String(arrDate.getMinutes()).padStart(2, '0')}`;
+                            return {
+                                destCode: destName,
+                                destName,
+                                plat: '月台依方向指示',
+                                mins,
+                                hhmm,
+                                route: `${periodLabel} · 終點站 ${destName}`,
+                                timeType: 'EST'
+                            };
+                        });
+                    };
+
+                    return {
+                        isDelay: false,
+                        isEstimated: true,
+                        periodLabel,
+                        up: buildDirectionTrains(upTermini, 0),
+                        down: buildDirectionTrains(downTermini, 1),
+                        errorMsg: null
+                    };
+                }
+            },
+
+            tw_ty_metro: {
+                id: 'tw_ty_metro',
+                name: '桃園機場捷運',
+                shortName: '桃捷',
+                supported: true,
+                sourceText: '資料來源：桃園機場捷運路線與時段班距參考（預估／時刻班距參考，非即時 API，僅供參考，非官方網站）',
+                noticeText: '桃園機場捷運於靜態瀏覽器模式下，依直達車／普通車時段班距估算到站時間與參考時刻，屬預估／時刻班距參考（非官方即時動態），實際到站與月台請以現場顯示為準。',
+                defaultLine: 'A_MAIN',
+                defaultStation: 'A01',
+                lines: {
+                    A_MAIN: {
+                        name: '機場線（直達車／普通車）',
+                        color: '#8246af',
+                        upLabel: '往 老街溪 / 環北 / 機場第二航廈 方向',
+                        downLabel: '往 台北車站 方向',
+                        termini: { up: ['老街溪', '環北', '機場第二航廈'], down: ['台北車站'] },
+                        stations: {
+                            A01: '台北車站',
+                            A02: '三重',
+                            A03: '新北產業園區',
+                            A04: '新莊副都心',
+                            A05: '泰山',
+                            A06: '泰山貴和',
+                            A07: '體育大學',
+                            A08: '長庚醫院',
+                            A09: '林口',
+                            A10: '山鼻',
+                            A11: '坑口',
+                            A12: '機場第一航廈',
+                            A13: '機場第二航廈',
+                            A14a: '機場旅館',
+                            A15: '大園',
+                            A16: '橫山',
+                            A17: '領航',
+                            A18: '高鐵桃園站',
+                            A19: '桃園體育園區',
+                            A20: '興南',
+                            A21: '環北',
+                            A22: '老街溪'
+                        }
+                    }
+                },
+                async fetchSchedule(lineCode, staCode) {
+                    const line = this.lines[lineCode];
+                    if (!line || !line.stations[staCode]) {
+                        return {
+                            isDelay: false,
+                            errorMsg: '找不到所選桃園機場捷運車站資料。',
+                            up: [],
+                            down: []
+                        };
+                    }
+
+                    const now = new Date();
+                    const hour = now.getHours();
+                    const minute = now.getMinutes();
+
+                    if (hour < 6) {
+                        return {
+                            isDelay: false,
+                            isEstimated: true,
+                            errorMsg: '目前為桃園機場捷運非營運／深夜收班時段（約 06:00 開始營運）。',
+                            up: [],
+                            down: []
+                        };
+                    }
+
+                    const isPeak = (hour >= 7 && hour <= 9) || (hour >= 17 && hour <= 19);
+                    const headway = hour >= 23 ? 20 : (isPeak ? 10 : 15);
+                    const periodLabel = hour >= 23 ? '深夜班距估算' : (isPeak ? '尖峰班距估算' : '離峰班距估算');
+
+                    const staName = line.stations[staCode];
+                    const expressTermini = ['機場第二航廈', '老街溪'].filter(t => t !== staName);
+                    const upTermini = (line.termini?.up || []).filter(t => t !== staName);
+                    const downTermini = (line.termini?.down || []).filter(t => t !== staName);
+                    const expressStops = new Set(['A01', 'A03', 'A08', 'A12', 'A13', 'A18']);
+                    const isExpressStop = expressStops.has(staCode);
+
+                    const buildTrains = (terminiList, dirOffset, isUpDir) => {
+                        if (!terminiList.length) return [];
+                        const firstWait = ((minute + dirOffset * 3) % headway) + 1;
+                        return [0, 1, 2].map((i) => {
+                            const mins = firstWait + i * headway;
+                            const useExpress = isExpressStop && isUpDir && i === 0 && expressTermini.length > 0;
+                            const pool = useExpress ? expressTermini : terminiList;
+                            const destName = pool[i % pool.length];
+                            const arrDate = new Date(now.getTime() + mins * 60000);
+                            const hhmm = `${String(arrDate.getHours()).padStart(2, '0')}:${String(arrDate.getMinutes()).padStart(2, '0')}`;
+                            const trainType = useExpress ? '直達車' : '普通車';
+                            return {
+                                destCode: destName,
+                                destName,
+                                plat: '月台依車次指示',
+                                mins,
+                                hhmm,
+                                route: `${periodLabel} · ${trainType}`,
+                                timeType: 'EST'
+                            };
+                        });
+                    };
+
+                    return {
+                        isDelay: false,
+                        isEstimated: true,
+                        periodLabel,
+                        up: buildTrains(upTermini, 0, true),
+                        down: buildTrains(downTermini, 1, false),
+                        errorMsg: null
+                    };
+                }
+            },
+
+            tw_nt_metro: {
+                id: 'tw_nt_metro',
+                name: '新北捷運',
+                shortName: '新北捷運',
+                supported: true,
+                sourceText: '資料來源：新北捷運（環狀線、三鶯線、淡海輕軌、安坑輕軌）時段班距參考（預估／時刻班距參考，非即時 API，僅供參考，非官方網站）',
+                noticeText: '新北捷運（環狀線、三鶯線、淡海輕軌、安坑輕軌）於靜態瀏覽器模式下，依時段班距估算到站時間與參考時刻，屬預估／時刻班距參考（非官方即時動態），實際到站與月台請以現場顯示為準。',
+                defaultLine: 'NT_CIRCULAR',
+                defaultStation: 'Y16',
+                lines: {
+                    NT_CIRCULAR: {
+                        name: '環狀線',
+                        color: '#F5B800',
+                        upLabel: '往 新北產業園區 方向',
+                        downLabel: '往 大坪林 方向',
+                        termini: { up: ['新北產業園區'], down: ['大坪林'] },
+                        stations: {
+                            Y07: '大坪林',
+                            Y08: '十四張',
+                            Y09: '秀朗橋',
+                            Y10: '景平',
+                            Y11: '景安',
+                            Y12: '中和',
+                            Y13: '橋和',
+                            Y14: '中原',
+                            Y15: '板新',
+                            Y16: '板橋',
+                            Y17: '新埔民生',
+                            Y18: '頭前庄',
+                            Y19: '幸福',
+                            Y20: '新北產業園區'
+                        }
+                    },
+                    LB: {
+                        name: '三鶯線',
+                        color: '#6EC1E4',
+                        upLabel: '往 鶯桃福德 方向',
+                        downLabel: '往 頂埔 方向',
+                        termini: { up: ['鶯桃福德'], down: ['頂埔'] },
+                        stations: {
+                            LB01: '頂埔',
+                            LB02: '媽祖田',
+                            LB03: '長壽山',
+                            LB04: '橫溪',
+                            LB05: '龍埔',
+                            LB06: '三峽',
+                            LB07: '台北大學',
+                            LB08: '鶯歌車站',
+                            LB09: '陶瓷老街',
+                            LB10: '國華',
+                            LB11: '永吉公園',
+                            LB12: '鶯桃福德'
+                        }
+                    },
+                    DANHAI: {
+                        name: '淡海輕軌',
+                        color: '#E05A36',
+                        upLabel: '往 崁頂 / 漁人碼頭 方向',
+                        downLabel: '往 紅樹林 方向',
+                        termini: { up: ['崁頂', '漁人碼頭'], down: ['紅樹林'] },
+                        stations: {
+                            V01: '紅樹林',
+                            V02: '竿蓁林',
+                            V03: '淡金鄧公',
+                            V04: '淡江大學',
+                            V05: '淡金北新',
+                            V06: '新市一路',
+                            V07: '淡水行政中心',
+                            V08: '濱海義山',
+                            V09: '濱海沙崙',
+                            V10: '淡海新市鎮',
+                            V11: '崁頂',
+                            V26: '漁人碼頭',
+                            V27: '沙崙',
+                            V28: '台北海洋大學'
+                        }
+                    },
+                    ANKENG: {
+                        name: '安坑輕軌',
+                        color: '#C59B27',
+                        upLabel: '往 雙城 方向',
+                        downLabel: '往 十四張 方向',
+                        termini: { up: ['雙城'], down: ['十四張'] },
+                        stations: {
+                            K09: '十四張',
+                            K08: '新和國小',
+                            K07: '陽光運動公園',
+                            K06: '安康',
+                            K05: '景文科大',
+                            K04: '耕莘安康院區',
+                            K03: '台北小城',
+                            K02: '玫瑰中國城',
+                            K01: '雙城'
+                        }
+                    }
+                },
+                async fetchSchedule(lineCode, staCode) {
+                    const line = this.lines[lineCode];
+                    if (!line || !line.stations[staCode]) {
+                        return {
+                            isDelay: false,
+                            errorMsg: '找不到所選新北捷運路線或車站資料。',
+                            up: [],
+                            down: []
+                        };
+                    }
+
+                    const now = new Date();
+                    const hour = now.getHours();
+                    const minute = now.getMinutes();
+
+                    if (hour < 6) {
+                        return {
+                            isDelay: false,
+                            isEstimated: true,
+                            errorMsg: '目前為新北捷運非營運／深夜收班時段（約 06:00 開始營運）。',
+                            up: [],
+                            down: []
+                        };
+                    }
+
+                    const isPeak = (hour >= 7 && hour <= 9) || (hour >= 17 && hour <= 19);
+                    const isRailLine = lineCode === 'NT_CIRCULAR' || lineCode === 'LB';
+                    const headway = hour >= 23
+                        ? (isRailLine ? 15 : 20)
+                        : (isPeak ? (isRailLine ? 6 : 10) : (isRailLine ? 9 : 15));
+                    const periodLabel = hour >= 23 ? '深夜班距估算' : (isPeak ? '尖峰班距估算' : '離峰班距估算');
+
+                    const staName = line.stations[staCode];
+                    const upTermini = (line.termini?.up || []).filter(t => t !== staName);
+                    const downTermini = (line.termini?.down || []).filter(t => t !== staName);
+                    const platLabel = isRailLine ? '月台依方向指示' : '輕軌月台（依方向指示）';
+
+                    const buildTrains = (terminiList, dirOffset) => {
+                        if (!terminiList.length) return [];
+                        const firstWait = ((minute + dirOffset * 3) % headway) + 1;
+                        return [0, 1, 2].map((i) => {
+                            const mins = firstWait + i * headway;
+                            const destName = terminiList[i % terminiList.length];
+                            const arrDate = new Date(now.getTime() + mins * 60000);
+                            const hhmm = `${String(arrDate.getHours()).padStart(2, '0')}:${String(arrDate.getMinutes()).padStart(2, '0')}`;
+                            return {
+                                destCode: destName,
+                                destName,
+                                plat: platLabel,
+                                mins,
+                                hhmm,
+                                route: `${periodLabel} · 終點站 ${destName}`,
+                                timeType: 'EST'
+                            };
+                        });
+                    };
+
+                    return {
+                        isDelay: false,
+                        isEstimated: true,
+                        periodLabel,
+                        up: buildTrains(upTermini, 0),
+                        down: buildTrains(downTermini, 1),
+                        errorMsg: null
+                    };
+                }
+            }
+        };
+
+        // ========================= 狀態管理 =========================
+        const STORAGE_KEY_FAVS = 'global_train_live_favorites_v1';
+        let state = {
+            cityId: 'hk_mtr',
+            lineId: CITIES.hk_mtr.defaultLine,
+            stationId: CITIES.hk_mtr.defaultStation,
+            autoRefresh: true,
+            countdown: 30,
+            timer: null,
+            favorites: loadFavorites()
+        };
+
+        // ========================= DOM 參考 =========================
+        const citySelect = document.getElementById('citySelect');
+        const lineSelect = document.getElementById('lineSelect');
+        const stationSelect = document.getElementById('stationSelect');
+        const lineColorDot = document.getElementById('lineColorDot');
+        const lineStripBar = document.getElementById('lineStripBar');
+        const lineBadge = document.getElementById('lineBadge');
+        const lineBadgeText = document.getElementById('lineBadgeText');
+        const currentStationTitle = document.getElementById('currentStationTitle');
+        const lastUpdated = document.getElementById('lastUpdated');
+        const alertBanner = document.getElementById('alertBanner');
+        const scheduleContainer = document.getElementById('scheduleContainer');
+        const favoritesSection = document.getElementById('favoritesSection');
+        const favoritesList = document.getElementById('favoritesList');
+        const favToggleBtn = document.getElementById('favToggleBtn');
+        const favIcon = document.getElementById('favIcon');
+        const favBtnText = document.getElementById('favBtnText');
+        const refreshBtn = document.getElementById('refreshBtn');
+        const refreshIcon = document.getElementById('refreshIcon');
+        const autoRefreshToggle = document.getElementById('autoRefreshToggle');
+        const countdownBadge = document.getElementById('countdownBadge');
+        const countdownSec = document.getElementById('countdownSec');
+        const dataSourceText = document.getElementById('dataSourceText');
+
+        // ========================= 工具函式 =========================
+        function loadFavorites() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_FAVS);
+                return raw ? JSON.parse(raw) : [];
+            } catch {
+                return [];
+            }
+        }
+
+        function saveFavorites() {
+            try {
+                localStorage.setItem(STORAGE_KEY_FAVS, JSON.stringify(state.favorites));
+            } catch (e) {
+                console.warn('無法儲存至 localStorage', e);
+            }
+        }
+
+        function getCurrentFavKey() {
+            return `${state.cityId}:${state.lineId}:${state.stationId}`;
+        }
+
+        function formatNowTime() {
+            const d = new Date();
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+        }
+
+        function showAlert(type, message) {
+            if (!message) {
+                alertBanner.classList.add('hidden');
+                return;
+            }
+            const styles = {
+                warning: 'bg-amber-50 border-amber-200 text-amber-800',
+                error: 'bg-rose-50 border-rose-200 text-rose-800',
+                info: 'bg-sky-50 border-sky-200 text-sky-800'
+            };
+            alertBanner.className = `rounded-2xl p-3.5 text-sm flex items-start gap-2.5 border ${styles[type] || styles.info}`;
+            alertBanner.innerHTML = `
+                <svg class="w-5 h-5 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <div class="leading-relaxed">${message}</div>
+            `;
+            alertBanner.classList.remove('hidden');
+        }
+
+        // ========================= 介面渲染 =========================
+        function renderCityOptions() {
+            citySelect.innerHTML = '';
+            Object.values(CITIES).forEach(city => {
+                const opt = document.createElement('option');
+                opt.value = city.id;
+                opt.textContent = city.name;
+                opt.className = 'text-slate-800 bg-white';
+                citySelect.appendChild(opt);
+            });
+            citySelect.value = state.cityId;
+        }
+
+        function renderLineOptions() {
+            const city = CITIES[state.cityId];
+            lineSelect.innerHTML = '';
+            Object.entries(city.lines).forEach(([code, line]) => {
+                const opt = document.createElement('option');
+                opt.value = code;
+                opt.textContent = line.name;
+                lineSelect.appendChild(opt);
+            });
+            if (!city.lines[state.lineId]) {
+                state.lineId = city.defaultLine || Object.keys(city.lines)[0];
+            }
+            lineSelect.value = state.lineId;
+            updateLineVisuals();
+        }
+
+        function renderStationOptions() {
+            const city = CITIES[state.cityId];
+            const line = city.lines[state.lineId];
+            stationSelect.innerHTML = '';
+            Object.entries(line.stations).forEach(([code, name]) => {
+                const opt = document.createElement('option');
+                opt.value = code;
+                opt.textContent = name;
+                stationSelect.appendChild(opt);
+            });
+            if (!line.stations[state.stationId]) {
+                state.stationId = city.defaultStation && line.stations[city.defaultStation]
+                    ? city.defaultStation
+                    : Object.keys(line.stations)[0];
+            }
+            stationSelect.value = state.stationId;
+            renderLineStrip();
+            updateHeaderAndFavButton();
+        }
+
+        function renderLineStrip() {
+            const line = CITIES[state.cityId].lines[state.lineId];
+            if (!line) return;
+            lineStripBar.innerHTML = '';
+
+            const colorBar = document.createElement('span');
+            colorBar.className = 'w-6 h-1.5 rounded-full shrink-0';
+            colorBar.style.backgroundColor = line.color;
+            lineStripBar.appendChild(colorBar);
+
+            Object.entries(line.stations).forEach(([code, name], idx) => {
+                if (idx > 0) {
+                    const dash = document.createElement('span');
+                    dash.className = 'w-2.5 h-0.5 shrink-0 opacity-50';
+                    dash.style.backgroundColor = line.color;
+                    lineStripBar.appendChild(dash);
+                }
+                const pill = document.createElement('button');
+                pill.type = 'button';
+                const isSelected = code === state.stationId;
+                pill.className = `shrink-0 px-2 py-0.5 rounded-md transition ${
+                    isSelected
+                        ? 'font-bold text-white shadow-xs'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
+                }`;
+                if (isSelected) {
+                    pill.style.backgroundColor = line.color;
+                }
+                pill.textContent = name;
+                pill.addEventListener('click', () => {
+                    state.stationId = code;
+                    stationSelect.value = code;
+                    renderLineStrip();
+                    updateHeaderAndFavButton();
+                    renderFavorites();
+                    fetchAndRender();
+                });
+                lineStripBar.appendChild(pill);
+            });
+        }
+
+        function updateLineVisuals() {
+            const line = CITIES[state.cityId].lines[state.lineId];
+            const color = line?.color || '#0284c7';
+            lineColorDot.style.backgroundColor = color;
+            lineBadge.style.backgroundColor = color;
+            lineBadgeText.textContent = line?.name || '';
+        }
+
+        function updateHeaderAndFavButton() {
+            const city = CITIES[state.cityId];
+            const line = city.lines[state.lineId];
+            const staName = line.stations[state.stationId] || state.stationId;
+            currentStationTitle.textContent = `${staName}站`;
+            dataSourceText.textContent = city.sourceText;
+
+            const isFav = state.favorites.some(f => f.key === getCurrentFavKey());
+            if (isFav) {
+                favIcon.setAttribute('fill', 'currentColor');
+                favIcon.classList.remove('text-slate-400');
+                favIcon.classList.add('text-amber-500');
+                favBtnText.textContent = '已收藏';
+                favToggleBtn.classList.add('border-amber-200', 'bg-amber-50/70', 'text-amber-800');
+            } else {
+                favIcon.setAttribute('fill', 'none');
+                favIcon.classList.add('text-slate-400');
+                favIcon.classList.remove('text-amber-500');
+                favBtnText.textContent = '收藏車站';
+                favToggleBtn.classList.remove('border-amber-200', 'bg-amber-50/70', 'text-amber-800');
+            }
+        }
+
+        function renderFavorites() {
+            if (!state.favorites.length) {
+                favoritesSection.classList.add('hidden');
+                return;
+            }
+            favoritesSection.classList.remove('hidden');
+            favoritesList.innerHTML = '';
+
+            state.favorites.forEach(fav => {
+                const isActive = fav.key === getCurrentFavKey();
+                const cityObj = CITIES[fav.cityId];
+                const cityTag = fav.cityLabel || (cityObj ? (cityObj.shortName || cityObj.name) : fav.cityId);
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = `shrink-0 inline-flex items-center gap-2 pl-2.5 pr-1.5 py-1.5 rounded-xl text-xs font-medium border transition ${
+                    isActive
+                        ? 'bg-sky-50 border-sky-300 text-sky-900 shadow-sm'
+                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-sky-50/60'
+                }`;
+                chip.innerHTML = `
+                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${fav.color}"></span>
+                    <span class="px-1.5 py-0.5 rounded bg-sky-100/80 text-sky-800 text-[10px] font-semibold">${cityTag}</span>
+                    <span>${fav.stationName}</span>
+                    <span class="text-[10px] text-slate-400">${fav.lineName}</span>
+                    <span data-remove="${fav.key}" class="ml-0.5 p-0.5 rounded-md hover:bg-slate-200/80 text-slate-400 hover:text-slate-600" title="移除收藏">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </span>
+                `;
+                chip.addEventListener('click', (e) => {
+                    const removeBtn = e.target.closest('[data-remove]');
+                    if (removeBtn) {
+                        e.stopPropagation();
+                        state.favorites = state.favorites.filter(item => item.key !== fav.key);
+                        saveFavorites();
+                        renderFavorites();
+                        updateHeaderAndFavButton();
+                        return;
+                    }
+                    state.cityId = fav.cityId;
+                    state.lineId = fav.lineId;
+                    state.stationId = fav.stationId;
+                    citySelect.value = state.cityId;
+                    renderLineOptions();
+                    renderStationOptions();
+                    fetchAndRender();
+                });
+                favoritesList.appendChild(chip);
+            });
+        }
+
+        function renderDirectionCard(title, trains, lineColor, badgeHtml = '') {
+            const rows = trains.length
+                ? trains.map((t, idx) => {
+                    const isArriving = t.mins !== null && t.mins <= 0;
+                    const countdownText = t.mins === null
+                        ? '--'
+                        : isArriving
+                            ? '即將抵達'
+                            : `${t.mins} <span class="text-xs font-medium text-slate-500">分鐘</span>`;
+
+                    const badgeClass = isArriving
+                        ? 'text-emerald-600'
+                        : (idx === 0 ? 'text-[#0284c7]' : 'text-slate-700');
+
+                    return `
+                        <div class="flex items-center justify-between gap-3 py-3.5 ${idx !== 0 ? 'border-t border-slate-100' : ''}">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-base font-bold text-slate-800 truncate">${t.destName}</span>
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-semibold">
+                                        ${t.plat}
+                                    </span>
+                                </div>
+                                <div class="text-xs text-slate-400 mt-0.5">
+                                    預計到站 ${t.hhmm}
+                                    ${t.route && t.route !== 'RAC' ? `<span class="ml-1.5 text-slate-500">${t.route}</span>` : ''}
+                                    ${t.route === 'RAC' ? '<span class="ml-1.5 text-amber-600 font-medium">經馬場</span>' : ''}
+                                </div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <div class="text-lg sm:text-xl font-bold leading-none ${badgeClass}">
+                                    ${countdownText}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('')
+                : `<div class="py-6 text-center text-sm text-slate-400">暫無列車班次資料</div>`;
+
+            return `
+                <article class="bg-white rounded-2xl shadow-sm border border-sky-100 overflow-hidden">
+                    <div class="px-4 py-3 bg-slate-50/80 border-b border-slate-100 flex items-center gap-2.5">
+                        <span class="w-1.5 h-5 rounded-full shrink-0" style="background-color: ${lineColor}"></span>
+                        <h3 class="text-sm font-bold text-slate-700">${title}</h3>
+                        ${badgeHtml}
+                    </div>
+                    <div class="px-4">
+                        ${rows}
+                    </div>
+                </article>
+            `;
+        }
+
+        // ========================= 資料抓取 =========================
+        async function fetchAndRender() {
+            const city = CITIES[state.cityId];
+            const line = city.lines[state.lineId];
+            resetCountdown();
+
+            if (!city.supported) {
+                showAlert('info', city.noticeText || '此城市暫未支援即時查詢。');
+                lastUpdated.textContent = '尚未串接';
+                scheduleContainer.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-dashed border-sky-200 p-8 text-center space-y-2">
+                        <p class="text-base font-semibold text-slate-700">${city.name}</p>
+                        <p class="text-sm text-slate-500 max-w-md mx-auto leading-relaxed">${city.noticeText}</p>
+                    </div>
+                `;
+                return;
+            }
+
+            refreshIcon.classList.add('animate-spin');
+            try {
+                const data = await city.fetchSchedule(state.lineId, state.stationId);
+                lastUpdated.textContent = `最後更新：${formatNowTime()}`;
+
+                if (data.errorMsg) {
+                    showAlert('warning', data.errorMsg);
+                    scheduleContainer.innerHTML = `
+                        <div class="bg-white rounded-2xl border border-sky-100 p-8 text-center text-slate-400 text-sm">
+                            目前未有可顯示的列車班次
+                        </div>
+                    `;
+                    return;
+                }
+
+                if (data.isDelay) {
+                    showAlert('warning', '路線服務提示：列車服務可能受阻或有延誤，請預留充裕乘車時間並留意車站最新廣播。');
+                } else if (data.isEstimated && city.noticeText) {
+                    showAlert('info', `<strong>${data.periodLabel || '預估／時刻班距參考'}：</strong>${city.noticeText}`);
+                } else {
+                    showAlert(null);
+                }
+
+                const estTag = data.isEstimated
+                    ? '<span class="ml-auto inline-flex items-center px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 text-[10px] font-semibold">預估／時刻班距參考</span>'
+                    : '';
+
+                if (data.isBranchShuttle) {
+                    const combinedBranchTrains = [...(data.up || []), ...(data.down || [])].sort((a, b) => (a.mins ?? 999) - (b.mins ?? 999));
+                    scheduleContainer.innerHTML = `
+                        ${renderDirectionCard(`${data.branchLabel || '支線穿梭運行'}`, combinedBranchTrains, line.color, estTag)}
+                    `;
+                } else if (data.isShuttle) {
+                    const combinedShuttleTrains = [...(data.up || []), ...(data.down || [])].sort((a, b) => (a.mins ?? 999) - (b.mins ?? 999));
+                    scheduleContainer.innerHTML = `
+                        ${renderDirectionCard(`${data.shuttleTitle || line.name}`, combinedShuttleTrains, line.color, estTag)}
+                    `;
+                } else {
+                    scheduleContainer.innerHTML = `
+                        ${renderDirectionCard(`上行｜${line.upLabel}`, data.up, line.color, estTag)}
+                        ${renderDirectionCard(`下行｜${line.downLabel}`, data.down, line.color, estTag)}
+                    `;
+                }
+            } catch (err) {
+                showAlert('error', `無法取得即時資料，請檢查網絡連線後再試。（${err.message}）`);
+                scheduleContainer.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-rose-100 p-8 text-center text-slate-500 text-sm">
+                        連線失敗，請點擊上方「立即更新」重試。
+                    </div>
+                `;
+            } finally {
+                refreshIcon.classList.remove('animate-spin');
+            }
+        }
+
+        // ========================= 自動刷新計時器 =========================
+        function resetCountdown() {
+            state.countdown = 30;
+            countdownSec.textContent = state.countdown;
+        }
+
+        function startTimer() {
+            if (state.timer) clearInterval(state.timer);
+            state.timer = setInterval(() => {
+                if (!state.autoRefresh || !CITIES[state.cityId].supported) return;
+                state.countdown -= 1;
+                if (state.countdown <= 0) {
+                    fetchAndRender();
+                } else {
+                    countdownSec.textContent = state.countdown;
+                }
+            }, 1000);
+        }
+
+        // ========================= 事件綁定 =========================
+        citySelect.addEventListener('change', () => {
+            state.cityId = citySelect.value;
+            const city = CITIES[state.cityId];
+            state.lineId = city.defaultLine;
+            state.stationId = city.defaultStation;
+            renderLineOptions();
+            renderStationOptions();
+            fetchAndRender();
+        });
+
+        lineSelect.addEventListener('change', () => {
+            state.lineId = lineSelect.value;
+            const line = CITIES[state.cityId].lines[state.lineId];
+            state.stationId = Object.keys(line.stations)[0];
+            updateLineVisuals();
+            renderStationOptions();
+            fetchAndRender();
+        });
+
+        stationSelect.addEventListener('change', () => {
+            state.stationId = stationSelect.value;
+            renderLineStrip();
+            updateHeaderAndFavButton();
+            renderFavorites();
+            fetchAndRender();
+        });
+
+        favToggleBtn.addEventListener('click', () => {
+            const key = getCurrentFavKey();
+            const exists = state.favorites.some(f => f.key === key);
+            if (exists) {
+                state.favorites = state.favorites.filter(f => f.key !== key);
+            } else {
+                const city = CITIES[state.cityId];
+                const line = city.lines[state.lineId];
+                state.favorites.push({
+                    key,
+                    cityId: state.cityId,
+                    cityLabel: city.shortName || city.name,
+                    lineId: state.lineId,
+                    stationId: state.stationId,
+                    lineName: line.name,
+                    stationName: line.stations[state.stationId],
+                    color: line.color
+                });
+            }
+            saveFavorites();
+            renderFavorites();
+            updateHeaderAndFavButton();
+        });
+
+        refreshBtn.addEventListener('click', () => {
+            fetchAndRender();
+        });
+
+        autoRefreshToggle.addEventListener('change', () => {
+            state.autoRefresh = autoRefreshToggle.checked;
+            countdownBadge.classList.toggle('opacity-40', !state.autoRefresh);
+            if (state.autoRefresh) resetCountdown();
+        });
+
+        // ========================= 初始化 =========================
+        function init() {
+            renderCityOptions();
+            renderLineOptions();
+            renderStationOptions();
+            renderFavorites();
+            fetchAndRender();
+            startTimer();
+        }
+
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
